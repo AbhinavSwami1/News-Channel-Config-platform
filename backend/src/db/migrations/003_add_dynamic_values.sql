@@ -1,0 +1,18 @@
+ALTER TABLE clients ADD COLUMN brand_name TEXT;
+ALTER TABLE clients ADD COLUMN discussion_type TEXT DEFAULT 'News';
+ALTER TABLE clients ADD COLUMN script TEXT DEFAULT 'English (US)';
+ALTER TABLE clients ADD COLUMN media_outlet_type TEXT DEFAULT 'TV News Network';
+ALTER TABLE clients ADD COLUMN content_description TEXT;
+ALTER TABLE clients ADD COLUMN region TEXT DEFAULT 'US';
+ALTER TABLE clients ADD COLUMN audience TEXT DEFAULT 'General';
+ALTER TABLE clients ADD COLUMN content_type TEXT DEFAULT 'News';
+ALTER TABLE clients ADD COLUMN entertainment_show_type TEXT DEFAULT '-';
+ALTER TABLE clients ADD COLUMN style TEXT DEFAULT '-';
+ALTER TABLE clients ADD COLUMN caption_char_limit INTEGER DEFAULT 70;
+ALTER TABLE clients ADD COLUMN headline_char_limit INTEGER DEFAULT 100;
+ALTER TABLE clients ADD COLUMN min_duration_text TEXT DEFAULT 'At least 60 seconds';
+ALTER TABLE clients ADD COLUMN fp_target_duration TEXT DEFAULT '75 Seconds';
+ALTER TABLE clients ADD COLUMN fp_max_duration TEXT DEFAULT '90 Seconds';
+ALTER TABLE clients ADD COLUMN fp_trigger TEXT DEFAULT '90 Seconds';
+ALTER TABLE clients ADD COLUMN denoise_default TEXT DEFAULT 'On';
+ALTER TABLE clients ADD COLUMN blur_bars_9_16 TEXT DEFAULT 'Off';
