@@ -25,13 +25,13 @@
     "fontkit": "^2.0.4",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.2.0",
+    "patch-package": "^8.0.1",
     "pdfkit": "^0.20.1",
     "pg": "^8.23.0",
     "uuid": "^14.0.2",
     "ws": "^8.21.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14",
-    "patch-package": "^8.0.1"
+    "nodemon": "^3.1.14"
   }
 }
