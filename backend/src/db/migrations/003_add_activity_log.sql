@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS activity_log (
   entity_id TEXT,
   client_id TEXT,
   details TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_client ON activity_log(client_id);

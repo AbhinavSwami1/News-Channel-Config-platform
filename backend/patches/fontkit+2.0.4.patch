@@ -1,0 +1,25 @@
+diff --git a/node_modules/fontkit/dist/main.cjs b/node_modules/fontkit/dist/main.cjs
+index 851b2d2..9d649ce 100644
+--- a/node_modules/fontkit/dist/main.cjs
++++ b/node_modules/fontkit/dist/main.cjs
+@@ -9976,6 +9976,9 @@ class $79ea6270f0a90256$export$2e2bcd8739ae039 extends (0, $7b226e6bbeadedeb$exp
+         }
+     }
+     applyAnchor(markRecord, baseAnchor, baseGlyphIndex) {
++        if (!baseAnchor || !markRecord.markAnchor) {
++            return;
++        }
+         let baseCoords = this.getAnchor(baseAnchor);
+         let markCoords = this.getAnchor(markRecord.markAnchor);
+         let basePos = this.positions[baseGlyphIndex];
+@@ -12191,7 +12194,9 @@ class $fe042f4b88f46896$export$2e2bcd8739ae039 extends (0, $a8ac370803cb82cf$exp
+             let view = new DataView(buffer.buffer);
+             for (let component of glyf.components){
+                 gid = this.includeGlyph(component.glyphID);
+-                view.setUint16(component.pos, gid);
++                if (component.pos + 2 <= view.byteLength) {
++                    view.setUint16(component.pos, gid);
++                }
+             }
+         } else if (glyf && this.font._variationProcessor) // If this is a TrueType variation glyph, re-encode the path
+         buffer = this.glyphEncoder.encodeSimple(glyph.path, glyf.instructions);

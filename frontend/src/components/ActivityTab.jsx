@@ -38,7 +38,13 @@ function formatDetails(action, details) {
 }
 
 function timeAgo(dateStr) {
-  const date = new Date(dateStr.replace(' ', 'T') + 'Z');
+  // Postgres (TIMESTAMPTZ) returns a full ISO string already (e.g.
+  // "2026-08-27T11:05:58.794Z"). Older SQLite data used a space-separated,
+  // no-timezone format ("2026-08-27 11:05:58") which needed conversion.
+  // Handle both: only append 'Z' if the string has no timezone info already.
+  const hasTimezone = /[Zz]|[+-]\d{2}:?\d{2}$/.test(dateStr);
+  const isoStr = dateStr.includes('T') ? dateStr : dateStr.replace(' ', 'T');
+  const date = new Date(hasTimezone ? isoStr : isoStr + 'Z');
   const diffMs = Date.now() - date.getTime();
   const diffMins = Math.floor(diffMs / 60000);
   if (diffMins < 1) return 'just now';

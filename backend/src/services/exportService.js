@@ -1,5 +1,3 @@
-const fs = require('fs');
-const path = require('path');
 const archiver = require('archiver');
 const PDFDocument = require('pdfkit');
 const config = require('../config');
@@ -10,21 +8,26 @@ const samplesRepo = require('../db/repositories/samplesRepo');
 const assetsRepo = require('../db/repositories/assetsRepo');
 const referenceRepo = require('../db/repositories/referenceSamplesRepo');
 const { computeCompletionStatus } = require('./completionStatus');
+const { downloadFileBuffer } = require('./supabaseStorage');
+const { registerFonts, useFontFor, getTextOptions } = require('./pdfFonts');
 
-function buildClientConfig(clientId) {
-  const client = clientsRepo.getClientById(clientId);
+async function buildClientConfig(clientId) {
+  const client = await clientsRepo.getClientById(clientId);
   if (!client) return null;
 
-  const clientCategories = categoriesRepo.getCategoriesForClient(clientId);
-  const categories = clientCategories.map(cat => {
-    const samples = samplesRepo.getSamplesForCategory(cat.id).map(samplesRepo.toEffectiveView);
-    return {
+  const clientCategories = await categoriesRepo.getCategoriesForClient(clientId);
+  const categories = [];
+  for (const cat of clientCategories) {
+    const rawSamples = await samplesRepo.getSamplesForCategory(cat.id);
+    const samples = rawSamples.map(samplesRepo.toEffectiveView);
+    categories.push({
       category_name: cat.category_name,
       samples
-    };
-  });
+    });
+  }
 
-  const assets = assetsRepo.getAssetsForClient(clientId).map(a => ({
+  const rawAssets = await assetsRepo.getAssetsForClient(clientId);
+  const assets = rawAssets.map(a => ({
     asset_type: a.asset_type,
     original_name: a.original_name,
     file_path: a.file_path,
@@ -35,11 +38,11 @@ function buildClientConfig(clientId) {
 
   const referenceSamplesUsed = {};
   for (const cat of clientCategories) {
-    referenceSamplesUsed[cat.category_name] =
-      referenceRepo.getReferenceSamplesByCategory(cat.category_name).map(referenceRepo.toParsedView);
+    const rawRef = await referenceRepo.getReferenceSamplesByCategory(cat.category_name);
+    referenceSamplesUsed[cat.category_name] = rawRef.map(referenceRepo.toParsedView);
   }
 
-  const status = computeCompletionStatus(clientId);
+  const status = await computeCompletionStatus(clientId);
 
   return {
     exported_at: new Date().toISOString(),
@@ -85,14 +88,6 @@ function buildClientConfig(clientId) {
   };
 }
 
-// ---- PDF report generation ----
-// NOTE: we rely entirely on PDFKit's automatic text flow (no manual x/y
-// positioning) so that page breaks are handled automatically. Manual
-// positioning was causing content to render past the bottom margin
-// (invisible) once a page filled up, making the report look "cut off".
-// We also stick to plain ASCII (no unicode/emoji) since PDFKit's built-in
-// Helvetica font only supports WinAnsi encoding.
-
 const DYNAMIC_LABELS = {
   brand_name: 'Brand Name',
   discussion_type: 'Discussion Type',
@@ -116,25 +111,45 @@ const DYNAMIC_LABELS = {
 
 function drawSectionHeading(doc, text) {
   doc.moveDown(1);
-  doc.fontSize(14).font('Helvetica-Bold').fillColor('#111827').text(text);
+  doc.fontSize(14);
+  const script = useFontFor(doc, text, 'bold');
+  doc.fillColor('#111827').text(text);
   const lineY = doc.y + 2;
   doc.moveTo(doc.page.margins.left, lineY).lineTo(doc.page.width - doc.page.margins.right, lineY)
     .strokeColor('#e5e7eb').lineWidth(1).stroke();
   doc.moveDown(0.5);
 }
 
-// Single-line "Label: Value" row -- lets PDFKit's normal text flow handle
-// wrapping and pagination automatically.
 function drawKeyValueRow(doc, label, value) {
   const displayValue = (value === null || value === undefined || value === '') ? '-' : String(value);
-  doc.fontSize(9).font('Helvetica-Bold').fillColor('#6b7280').text(label + ':  ', { continued: true });
-  doc.font('Helvetica').fillColor('#111827').text(displayValue);
+  const startX = doc.page.margins.left;
+  const startY = doc.y;
+  const labelText = label + ':  ';
+
+  doc.fontSize(9).font('Helvetica-Bold').fillColor('#6b7280');
+  doc.text(labelText, startX, startY);
+  const labelWidth = doc.widthOfString(labelText);
+  const labelBottomY = doc.y;
+
+  const script = useFontFor(doc, displayValue, 'regular');
+  doc.fontSize(8);
+  doc.fillColor('#111827');
+  const valueX = startX + labelWidth;
+  const valueWidth = doc.page.width - doc.page.margins.right - valueX;
+  doc.text(displayValue, valueX, startY, { width: valueWidth });
+  const valueBottomY = doc.y;
+  doc.fontSize(9);
+
+  doc.x = startX;
+  doc.y = Math.max(labelBottomY, valueBottomY);
   doc.moveDown(0.25);
 }
 
 function buildReportPdfBuffer(configData) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
+    registerFonts(doc);
+
     const chunks = [];
     doc.on('data', (chunk) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -142,7 +157,11 @@ function buildReportPdfBuffer(configData) {
 
     const { client, dynamic_values, categories, assets, completion_status } = configData;
 
-    doc.fontSize(20).font('Helvetica-Bold').fillColor('#111827').text(client.name || 'Channel Report');
+    const title = client.name || 'Channel Report';
+    doc.fontSize(20);
+    const titleScript = useFontFor(doc, title, 'bold');
+    doc.fillColor('#111827').text(title);
+
     doc.fontSize(10).font('Helvetica').fillColor('#6b7280')
       .text('Channel Configuration Report - generated ' + new Date(configData.exported_at).toLocaleString());
     doc.moveDown(0.5);
@@ -169,15 +188,20 @@ function buildReportPdfBuffer(configData) {
       doc.fontSize(9).font('Helvetica').fillColor('#6b7280').text('No categories configured yet.');
     } else {
       for (const cat of categories) {
-        doc.fontSize(11).font('Helvetica-Bold').fillColor('#111827')
-          .text(cat.category_name + '  (' + cat.samples.length + ' sample' + (cat.samples.length === 1 ? '' : 's') + ')');
+        const catLine = cat.category_name + '  (' + cat.samples.length + ' sample' + (cat.samples.length === 1 ? '' : 's') + ')';
+        doc.fontSize(11);
+        const catScript = useFontFor(doc, cat.category_name, 'bold');
+        doc.fillColor('#111827').text(catLine);
         doc.moveDown(0.2);
         if (cat.samples.length === 0) {
           doc.fontSize(9).font('Helvetica').fillColor('#b45309').text('  No samples added.');
         } else {
           for (const s of cat.samples) {
-            const title = (s.effective && s.effective.title) || s.youtube_url || '(untitled)';
-            doc.fontSize(9).font('Helvetica').fillColor('#374151').text('  - ' + title, { width: 480 });
+            const sampleTitle = (s.effective && s.effective.title) || s.youtube_url || '(untitled)';
+            const line = '  - ' + sampleTitle;
+            doc.fontSize(9);
+            const sScript = useFontFor(doc, sampleTitle, 'regular');
+            doc.fillColor('#374151').text(line, { width: 480 });
           }
         }
         doc.moveDown(0.4);
@@ -206,7 +230,7 @@ function buildReportPdfBuffer(configData) {
 }
 
 async function streamClientExportZip(clientId, res) {
-  const configData = buildClientConfig(clientId);
+  const configData = await buildClientConfig(clientId);
   if (!configData) throw new Error('Client not found');
 
   const archive = archiver('zip', { zlib: { level: 9 } });
@@ -221,11 +245,16 @@ async function streamClientExportZip(clientId, res) {
   const pdfBuffer = await buildReportPdfBuffer(configData);
   archive.append(pdfBuffer, { name: 'channel_report.pdf' });
 
-  const uploadsRoot = path.resolve(config.uploadsDir);
   for (const asset of configData.assets) {
-    const fullPath = path.join(uploadsRoot, asset.file_path);
-    if (fs.existsSync(fullPath)) {
-      archive.file(fullPath, { name: 'assets/' + asset.asset_type + '/' + asset.original_name });
+    if (asset.file_path) {
+      try {
+        const buffer = await downloadFileBuffer(asset.file_path);
+        if (buffer) {
+          archive.append(buffer, { name: 'assets/' + asset.asset_type + '/' + asset.original_name });
+        }
+      } catch (err) {
+        console.error(`[export] failed to download asset ${asset.file_path}:`, err.message);
+      }
     }
   }
 
@@ -233,7 +262,7 @@ async function streamClientExportZip(clientId, res) {
 }
 
 async function streamClientReportPdf(clientId, res) {
-  const configData = buildClientConfig(clientId);
+  const configData = await buildClientConfig(clientId);
   if (!configData) throw new Error('Client not found');
 
   const safeName = (configData.client.name || 'client').replace(/[^a-zA-Z0-9_-]/g, '_');

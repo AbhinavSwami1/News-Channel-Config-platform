@@ -1,32 +1,36 @@
-const { db } = require('../index');
+const { pool } = require('../index');
 const { v4: uuidv4 } = require('uuid');
 
-function addCategoryToClient(clientId, categoryName) {
+async function addCategoryToClient(clientId, categoryName) {
   const id = uuidv4();
-  const stmt = db.prepare(`
-    INSERT OR IGNORE INTO client_categories (id, client_id, category_name)
-    VALUES (@id, @client_id, @category_name)
-  `);
-  stmt.run({ id, client_id: clientId, category_name: categoryName });
+  await pool.query(`
+    INSERT INTO client_categories (id, client_id, category_name)
+    VALUES ($1, $2, $3)
+    ON CONFLICT (client_id, category_name) DO NOTHING
+  `, [id, clientId, categoryName]);
 
-  return db.prepare(`
-    SELECT * FROM client_categories WHERE client_id = ? AND category_name = ?
-  `).get(clientId, categoryName);
+  const res = await pool.query(`
+    SELECT * FROM client_categories WHERE client_id = $1 AND category_name = $2
+  `, [clientId, categoryName]);
+
+  return res.rows[0] || null;
 }
 
-function getCategoriesForClient(clientId) {
-  return db.prepare(`
-    SELECT * FROM client_categories WHERE client_id = ? ORDER BY created_at ASC
-  `).all(clientId);
+async function getCategoriesForClient(clientId) {
+  const res = await pool.query(`
+    SELECT * FROM client_categories WHERE client_id = $1 ORDER BY created_at ASC
+  `, [clientId]);
+  return res.rows;
 }
 
-function getCategoryById(categoryId) {
-  return db.prepare(`SELECT * FROM client_categories WHERE id = ?`).get(categoryId);
+async function getCategoryById(categoryId) {
+  const res = await pool.query('SELECT * FROM client_categories WHERE id = $1', [categoryId]);
+  return res.rows[0] || null;
 }
 
-function removeCategory(categoryId) {
-  const result = db.prepare(`DELETE FROM client_categories WHERE id = ?`).run(categoryId);
-  return result.changes > 0;
+async function removeCategory(categoryId) {
+  const res = await pool.query('DELETE FROM client_categories WHERE id = $1', [categoryId]);
+  return res.rowCount > 0;
 }
 
 module.exports = {
@@ -35,3 +39,4 @@ module.exports = {
   getCategoryById,
   removeCategory
 };
+

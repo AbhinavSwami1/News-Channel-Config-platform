@@ -76,12 +76,13 @@ function buildFieldResult(values, { unit = '', formatFn = null } = {}) {
   };
 }
 
-function computeAutoSuggestions(clientId) {
-  const categories = categoriesRepo.getCategoriesForClient(clientId);
+async function computeAutoSuggestions(clientId) {
+  const categories = await categoriesRepo.getCategoriesForClient(clientId);
   let allEffectiveSamples = [];
 
   for (const cat of categories) {
-    const samples = samplesRepo.getSamplesForCategory(cat.id).map(samplesRepo.toEffectiveView);
+    const rawSamples = await samplesRepo.getSamplesForCategory(cat.id);
+    const samples = rawSamples.map(samplesRepo.toEffectiveView);
     allEffectiveSamples = allEffectiveSamples.concat(
       samples.filter(s => s.extraction_status === 'success').map(s => s.effective)
     );
@@ -134,3 +135,4 @@ function computeAutoSuggestions(clientId) {
 }
 
 module.exports = { computeAutoSuggestions };
+

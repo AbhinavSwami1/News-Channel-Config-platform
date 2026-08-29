@@ -43,7 +43,7 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
       // reference thumbnails (approximation of "last 15 days" -- see note above).
       if (client_id) {
         try {
-          referenceThumbnailsRepo.upsertThumbnails(client_id, results);
+          await referenceThumbnailsRepo.upsertThumbnails(client_id, results);
           console.log(`[gemini-scan] job ${jobId}: saved ${results.length} reference thumbnails for client ${client_id}`);
         } catch (thumbErr) {
           console.log(`[gemini-scan] job ${jobId}: failed to save reference thumbnails: ${thumbErr.message}`);

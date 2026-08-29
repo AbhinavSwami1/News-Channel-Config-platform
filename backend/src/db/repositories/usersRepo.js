@@ -1,43 +1,49 @@
-const { db } = require('../index');
+const { pool } = require('../index');
 const { v4: uuidv4 } = require('uuid');
 
-function createUser({ username, password_hash, is_admin = 0 }) {
+async function createUser({ username, password_hash, is_admin = 0 }) {
   const id = uuidv4();
-  db.prepare(`
+  const res = await pool.query(`
     INSERT INTO users (id, username, password_hash, is_admin)
-    VALUES (@id, @username, @password_hash, @is_admin)
-  `).run({ id, username, password_hash, is_admin: is_admin ? 1 : 0 });
-  return getUserById(id);
+    VALUES ($1, $2, $3, $4)
+    RETURNING *
+  `, [id, username, password_hash, is_admin ? 1 : 0]);
+  return res.rows[0] || null;
 }
 
-function getUserById(id) {
-  return db.prepare(`SELECT * FROM users WHERE id = ?`).get(id);
+async function getUserById(id) {
+  const res = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
+  return res.rows[0] || null;
 }
 
-function getUserByUsername(username) {
-  return db.prepare(`SELECT * FROM users WHERE username = ?`).get(username);
+async function getUserByUsername(username) {
+  const res = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
+  return res.rows[0] || null;
 }
 
-function getAllUsers() {
-  return db.prepare(`SELECT id, username, is_admin, created_at FROM users ORDER BY created_at DESC`).all();
+async function getAllUsers() {
+  const res = await pool.query('SELECT id, username, is_admin, created_at FROM users ORDER BY created_at DESC');
+  return res.rows;
 }
 
-function updatePassword(id, password_hash) {
-  const result = db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(password_hash, id);
-  return result.changes > 0;
+async function updatePassword(id, password_hash) {
+  const res = await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [password_hash, id]);
+  return res.rowCount > 0;
 }
 
-function deleteUser(id) {
-  const result = db.prepare(`DELETE FROM users WHERE id = ?`).run(id);
-  return result.changes > 0;
+async function deleteUser(id) {
+  const res = await pool.query('DELETE FROM users WHERE id = $1', [id]);
+  return res.rowCount > 0;
 }
 
-function countUsers() {
-  return db.prepare(`SELECT COUNT(*) as count FROM users`).get().count;
+async function countUsers() {
+  const res = await pool.query('SELECT COUNT(*) as count FROM users');
+  return parseInt(res.rows[0].count, 10);
 }
 
-function countAdmins() {
-  return db.prepare(`SELECT COUNT(*) as count FROM users WHERE is_admin = 1`).get().count;
+async function countAdmins() {
+  const res = await pool.query('SELECT COUNT(*) as count FROM users WHERE is_admin = 1');
+  return parseInt(res.rows[0].count, 10);
 }
 
 module.exports = {
@@ -50,3 +56,4 @@ module.exports = {
   countUsers,
   countAdmins
 };
+

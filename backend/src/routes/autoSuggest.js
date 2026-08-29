@@ -8,16 +8,16 @@ const { computeAutoSuggestions } = require('../services/autoSuggest');
 const { suggestDynamicValues } = require('../services/geminiDynamicValues');
 
 router.get('/:clientId/auto-suggest', requireAuth, asyncHandler(async (req, res) => {
-  const client = clientsRepo.getClientById(req.params.clientId);
+  const client = await clientsRepo.getClientById(req.params.clientId);
   if (!client) throw new AppError('Client not found', 404);
 
-  const result = computeAutoSuggestions(req.params.clientId);
+  const result = await computeAutoSuggestions(req.params.clientId);
   res.json(result);
 }));
 
 // GET /api/clients/:clientId/suggest-dynamic-values -- AI-powered, uses Gemini
 router.get('/:clientId/suggest-dynamic-values', requireAuth, asyncHandler(async (req, res) => {
-  const client = clientsRepo.getClientById(req.params.clientId);
+  const client = await clientsRepo.getClientById(req.params.clientId);
   if (!client) throw new AppError('Client not found', 404);
 
   const result = await suggestDynamicValues(req.params.clientId, client.name);
@@ -25,3 +25,4 @@ router.get('/:clientId/suggest-dynamic-values', requireAuth, asyncHandler(async 
 }));
 
 module.exports = router;
+

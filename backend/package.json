@@ -6,7 +6,8 @@
   "scripts": {
     "db:init": "node src/db/init.js",
     "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "postinstall": "patch-package"
   },
   "keywords": [],
   "author": "",
@@ -14,18 +15,23 @@
   "type": "commonjs",
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@supabase/supabase-js": "^2.109.0",
     "archiver": "^6.0.2",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.11.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "fontkit": "^2.0.4",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.2.0",
     "pdfkit": "^0.20.1",
-    "uuid": "^14.0.2"
+    "pg": "^8.23.0",
+    "uuid": "^14.0.2",
+    "ws": "^8.21.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "patch-package": "^8.0.1"
   }
 }

@@ -16,12 +16,13 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-function gatherSampleSummaries(clientId) {
-  const categories = categoriesRepo.getCategoriesForClient(clientId);
+async function gatherSampleSummaries(clientId) {
+  const categories = await categoriesRepo.getCategoriesForClient(clientId);
   const summaries = [];
 
   for (const cat of categories) {
-    const samples = samplesRepo.getSamplesForCategory(cat.id).map(samplesRepo.toEffectiveView);
+    const rawSamples = await samplesRepo.getSamplesForCategory(cat.id);
+    const samples = rawSamples.map(samplesRepo.toEffectiveView);
     for (const s of samples) {
       if (s.extraction_status !== 'success') continue;
       summaries.push({
@@ -61,7 +62,7 @@ Respond with this exact JSON structure:
 }
 
 async function suggestDynamicValues(clientId, clientName, modelIndex = 0) {
-  const summaries = gatherSampleSummaries(clientId);
+  const summaries = await gatherSampleSummaries(clientId);
   if (summaries.length === 0) {
     return { hasSamples: false, message: 'No successfully analyzed samples yet. Add YouTube samples first.' };
   }

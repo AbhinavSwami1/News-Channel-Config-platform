@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS reference_thumbnails (
   video_url TEXT,
   category TEXT,
   source_type TEXT,
-  created_at TEXT DEFAULT (datetime('now')),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
   FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
   UNIQUE (client_id, video_id)
 );

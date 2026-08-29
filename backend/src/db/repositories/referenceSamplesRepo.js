@@ -1,53 +1,71 @@
-const { db } = require('../index');
+const { pool } = require('../index');
 const { v4: uuidv4 } = require('uuid');
 
-function createReferenceSample(data) {
+async function createReferenceSample(data) {
   const id = uuidv4();
-  db.prepare(`
+  const res = await pool.query(`
     INSERT INTO metadata_reference_samples (id, category_name, label, reference_data)
-    VALUES (?, ?, ?, ?)
-  `).run(id, data.category_name, data.label || null, JSON.stringify(data.reference_data || {}));
-  return getReferenceSampleById(id);
+    VALUES ($1, $2, $3, $4)
+    RETURNING *
+  `, [id, data.category_name, data.label || null, JSON.stringify(data.reference_data || {})]);
+  return res.rows[0] || null;
 }
 
-function getReferenceSampleById(id) {
-  return db.prepare(`SELECT * FROM metadata_reference_samples WHERE id = ?`).get(id);
+async function getReferenceSampleById(id) {
+  const res = await pool.query('SELECT * FROM metadata_reference_samples WHERE id = $1', [id]);
+  return res.rows[0] || null;
 }
 
-function getReferenceSamplesByCategory(categoryName) {
-  return db.prepare(`
-    SELECT * FROM metadata_reference_samples WHERE category_name = ? ORDER BY created_at ASC
-  `).all(categoryName);
+async function getReferenceSamplesByCategory(categoryName) {
+  const res = await pool.query(`
+    SELECT * FROM metadata_reference_samples WHERE category_name = $1 ORDER BY created_at ASC
+  `, [categoryName]);
+  return res.rows;
 }
 
-function getAllReferenceSamples() {
-  return db.prepare(`SELECT * FROM metadata_reference_samples ORDER BY category_name, created_at ASC`).all();
+async function getAllReferenceSamples() {
+  const res = await pool.query('SELECT * FROM metadata_reference_samples ORDER BY category_name, created_at ASC');
+  return res.rows;
 }
 
-function updateReferenceSample(id, data) {
-  const existing = getReferenceSampleById(id);
+async function updateReferenceSample(id, data) {
+  const existing = await getReferenceSampleById(id);
   if (!existing) return null;
-  db.prepare(`
+
+  let existingRefData = {};
+  try {
+    existingRefData = typeof existing.reference_data === 'string' ? JSON.parse(existing.reference_data || '{}') : (existing.reference_data || {});
+  } catch (e) {}
+
+  const refData = data.reference_data !== undefined ? data.reference_data : existingRefData;
+
+  const res = await pool.query(`
     UPDATE metadata_reference_samples SET
-      label = ?,
-      reference_data = ?
-    WHERE id = ?
-  `).run(
-    data.label ?? existing.label,
-    JSON.stringify(data.reference_data ?? JSON.parse(existing.reference_data || '{}')),
+      label = $1,
+      reference_data = $2
+    WHERE id = $3
+    RETURNING *
+  `, [
+    data.label !== undefined ? data.label : existing.label,
+    JSON.stringify(refData),
     id
-  );
-  return getReferenceSampleById(id);
+  ]);
+
+  return res.rows[0] || null;
 }
 
-function deleteReferenceSample(id) {
-  const result = db.prepare(`DELETE FROM metadata_reference_samples WHERE id = ?`).run(id);
-  return result.changes > 0;
+async function deleteReferenceSample(id) {
+  const res = await pool.query('DELETE FROM metadata_reference_samples WHERE id = $1', [id]);
+  return res.rowCount > 0;
 }
 
 function toParsedView(row) {
   if (!row) return null;
-  return { ...row, reference_data: row.reference_data ? JSON.parse(row.reference_data) : {} };
+  let reference_data = {};
+  try {
+    reference_data = typeof row.reference_data === 'string' ? JSON.parse(row.reference_data) : (row.reference_data || {});
+  } catch (e) {}
+  return { ...row, reference_data };
 }
 
 module.exports = {
@@ -59,3 +77,4 @@ module.exports = {
   deleteReferenceSample,
   toParsedView
 };
+

@@ -8,8 +8,8 @@ const referenceRepo = require('../db/repositories/referenceSamplesRepo');
 router.get('/', asyncHandler(async (req, res) => {
   const { category } = req.query;
   const rows = category
-    ? referenceRepo.getReferenceSamplesByCategory(category)
-    : referenceRepo.getAllReferenceSamples();
+    ? await referenceRepo.getReferenceSamplesByCategory(category)
+    : await referenceRepo.getAllReferenceSamples();
   res.json({ referenceSamples: rows.map(referenceRepo.toParsedView) });
 }));
 
@@ -18,22 +18,23 @@ router.post('/', asyncHandler(async (req, res) => {
   if (!category_name || !config.categories.includes(category_name)) {
     throw new AppError(`category_name must be one of: ${config.categories.join(', ')}`, 400);
   }
-  const created = referenceRepo.createReferenceSample({ category_name, label, reference_data });
+  const created = await referenceRepo.createReferenceSample({ category_name, label, reference_data });
   res.status(201).json({ referenceSample: referenceRepo.toParsedView(created) });
 }));
 
 router.put('/:id', asyncHandler(async (req, res) => {
-  const existing = referenceRepo.getReferenceSampleById(req.params.id);
+  const existing = await referenceRepo.getReferenceSampleById(req.params.id);
   if (!existing) throw new AppError('Reference sample not found', 404);
-  const updated = referenceRepo.updateReferenceSample(req.params.id, req.body);
+  const updated = await referenceRepo.updateReferenceSample(req.params.id, req.body);
   res.json({ referenceSample: referenceRepo.toParsedView(updated) });
 }));
 
 router.delete('/:id', asyncHandler(async (req, res) => {
-  const existing = referenceRepo.getReferenceSampleById(req.params.id);
+  const existing = await referenceRepo.getReferenceSampleById(req.params.id);
   if (!existing) throw new AppError('Reference sample not found', 404);
-  referenceRepo.deleteReferenceSample(req.params.id);
+  await referenceRepo.deleteReferenceSample(req.params.id);
   res.json({ success: true });
 }));
 
 module.exports = router;
+

@@ -4,8 +4,8 @@ const categoriesRepo = require('../db/repositories/categoriesRepo');
 const samplesRepo = require('../db/repositories/samplesRepo');
 const assetsRepo = require('../db/repositories/assetsRepo');
 
-function computeCompletionStatus(clientId) {
-  const client = clientsRepo.getClientById(clientId);
+async function computeCompletionStatus(clientId) {
+  const client = await clientsRepo.getClientById(clientId);
   if (!client) return null;
 
   // --- Core info fields ---
@@ -26,26 +26,27 @@ function computeCompletionStatus(clientId) {
   const coreInfoComplete = coreInfo.every(f => f.complete);
 
   // --- Categories & samples ---
-  const clientCategories = categoriesRepo.getCategoriesForClient(clientId);
-  const categories = clientCategories.map(cat => {
-    const samples = samplesRepo.getSamplesForCategory(cat.id);
+  const clientCategories = await categoriesRepo.getCategoriesForClient(clientId);
+  const categories = [];
+  for (const cat of clientCategories) {
+    const samples = await samplesRepo.getSamplesForCategory(cat.id);
     const count = samples.length;
     const required = config.minSamplesPerCategory;
     const complete = count >= required;
-    return {
+    categories.push({
       category_id: cat.id,
       category_name: cat.category_name,
       sample_count: count,
       required,
       complete,
       label: `${cat.category_name} ${count}/${required} ${complete ? '✓' : '⚠️'}`
-    };
-  });
+    });
+  }
   const anyCategoriesSelected = categories.length > 0;
   const categoriesComplete = anyCategoriesSelected && categories.every(c => c.complete);
 
   // --- Assets ---
-  const allAssets = assetsRepo.getAssetsForClient(clientId);
+  const allAssets = await assetsRepo.getAssetsForClient(clientId);
   const assetsByType = {};
   for (const type of config.assetTypes) assetsByType[type] = [];
   for (const asset of allAssets) assetsByType[asset.asset_type].push(asset);
@@ -89,3 +90,4 @@ function computeCompletionStatus(clientId) {
 }
 
 module.exports = { computeCompletionStatus };
+

@@ -1,21 +1,15 @@
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
 const config = require('./config');
 const { initSchema } = require('./db');
 const { runMigrations } = require('./db/runMigrations');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
-
-initSchema();
-runMigrations();
 
 const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
-
-app.use('/uploads', express.static(path.resolve(config.uploadsDir)));
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', env: config.nodeEnv, time: new Date().toISOString() });
@@ -46,6 +40,18 @@ app.use('/api/activity', require('./routes/activityFeed'));
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-app.listen(config.port, () => {
-  console.log(`[server] running on http://localhost:${config.port} (${config.nodeEnv})`);
-});
+async function startServer() {
+  try {
+    await initSchema();
+    await runMigrations();
+  } catch (err) {
+    console.error('[db] Initialization error:', err);
+  }
+
+  app.listen(config.port, () => {
+    console.log(`[server] running on http://localhost:${config.port} (${config.nodeEnv})`);
+  });
+}
+
+startServer();
+

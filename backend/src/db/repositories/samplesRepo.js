@@ -1,58 +1,69 @@
-const { db } = require('../index');
+const { pool } = require('../index');
 const { v4: uuidv4 } = require('uuid');
 
-function createSample(categoryId, youtubeUrl) {
+async function createSample(categoryId, youtubeUrl) {
   const id = uuidv4();
-  db.prepare(`
+  const res = await pool.query(`
     INSERT INTO samples (id, category_id, youtube_url, extraction_status)
-    VALUES (?, ?, ?, 'pending')
-  `).run(id, categoryId, youtubeUrl);
-  return getSampleById(id);
+    VALUES ($1, $2, $3, 'pending')
+    RETURNING *
+  `, [id, categoryId, youtubeUrl]);
+  return res.rows[0] || null;
 }
 
-function getSampleById(id) {
-  return db.prepare(`SELECT * FROM samples WHERE id = ?`).get(id);
+async function getSampleById(id) {
+  const res = await pool.query('SELECT * FROM samples WHERE id = $1', [id]);
+  return res.rows[0] || null;
 }
 
-function getSamplesForCategory(categoryId) {
-  return db.prepare(`
-    SELECT * FROM samples WHERE category_id = ? ORDER BY created_at ASC
-  `).all(categoryId);
+async function getSamplesForCategory(categoryId) {
+  const res = await pool.query(`
+    SELECT * FROM samples WHERE category_id = $1 ORDER BY created_at ASC
+  `, [categoryId]);
+  return res.rows;
 }
 
-function updateSampleExtraction(id, { status, videoId, extractedData }) {
-  db.prepare(`
+async function updateSampleExtraction(id, { status, videoId, extractedData }) {
+  const res = await pool.query(`
     UPDATE samples SET
-      extraction_status = ?,
-      video_id = ?,
-      extracted_data = ?,
-      last_analyzed_at = datetime('now'),
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(status, videoId, JSON.stringify(extractedData), id);
-  return getSampleById(id);
+      extraction_status = $1,
+      video_id = $2,
+      extracted_data = $3,
+      last_analyzed_at = NOW(),
+      updated_at = NOW()
+    WHERE id = $4
+    RETURNING *
+  `, [status, videoId, JSON.stringify(extractedData), id]);
+  return res.rows[0] || null;
 }
 
-function updateSampleOverrides(id, overrides) {
-  db.prepare(`
+async function updateSampleOverrides(id, overrides) {
+  const res = await pool.query(`
     UPDATE samples SET
-      manual_overrides = ?,
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(JSON.stringify(overrides), id);
-  return getSampleById(id);
+      manual_overrides = $1,
+      updated_at = NOW()
+    WHERE id = $2
+    RETURNING *
+  `, [JSON.stringify(overrides), id]);
+  return res.rows[0] || null;
 }
 
-function deleteSample(id) {
-  const result = db.prepare(`DELETE FROM samples WHERE id = ?`).run(id);
-  return result.changes > 0;
+async function deleteSample(id) {
+  const res = await pool.query('DELETE FROM samples WHERE id = $1', [id]);
+  return res.rowCount > 0;
 }
 
 // Merges extracted_data with manual_overrides for the "effective" view
 function toEffectiveView(sample) {
   if (!sample) return null;
-  const extracted = sample.extracted_data ? JSON.parse(sample.extracted_data) : {};
-  const overrides = sample.manual_overrides ? JSON.parse(sample.manual_overrides) : {};
+  let extracted = {};
+  let overrides = {};
+  try {
+    extracted = typeof sample.extracted_data === 'string' ? JSON.parse(sample.extracted_data) : (sample.extracted_data || {});
+  } catch (e) {}
+  try {
+    overrides = typeof sample.manual_overrides === 'string' ? JSON.parse(sample.manual_overrides) : (sample.manual_overrides || {});
+  } catch (e) {}
   return {
     id: sample.id,
     category_id: sample.category_id,
@@ -75,3 +86,4 @@ module.exports = {
   deleteSample,
   toEffectiveView
 };
+

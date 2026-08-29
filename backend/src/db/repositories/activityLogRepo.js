@@ -1,37 +1,45 @@
-const { db } = require('../index');
+const { pool } = require('../index');
 const { v4: uuidv4 } = require('uuid');
 
-function logActivity({ userId, username, action, entityType, entityId, clientId, details }) {
+async function logActivity({ userId, username, action, entityType, entityId, clientId, details }) {
   const id = uuidv4();
-  db.prepare(`
+  await pool.query(`
     INSERT INTO activity_log (id, user_id, username, action, entity_type, entity_id, client_id, details)
-    VALUES (@id, @user_id, @username, @action, @entity_type, @entity_id, @client_id, @details)
-  `).run({
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+  `, [
     id,
-    user_id: userId || null,
-    username: username || 'unknown',
+    userId || null,
+    username || 'unknown',
     action,
-    entity_type: entityType,
-    entity_id: entityId || null,
-    client_id: clientId || null,
-    details: details ? JSON.stringify(details) : null
-  });
+    entityType,
+    entityId || null,
+    clientId || null,
+    details ? JSON.stringify(details) : null
+  ]);
 }
 
-function getActivityForClient(clientId, limit = 100) {
-  return db.prepare(`
-    SELECT * FROM activity_log WHERE client_id = ? ORDER BY created_at DESC LIMIT ?
-  `).all(clientId, limit);
+async function getActivityForClient(clientId, limit = 100) {
+  const res = await pool.query(`
+    SELECT * FROM activity_log WHERE client_id = $1 ORDER BY created_at DESC LIMIT $2
+  `, [clientId, limit]);
+  return res.rows;
 }
 
-function getAllActivity(limit = 200) {
-  return db.prepare(`
-    SELECT * FROM activity_log ORDER BY created_at DESC LIMIT ?
-  `).all(limit);
+async function getAllActivity(limit = 200) {
+  const res = await pool.query(`
+    SELECT * FROM activity_log ORDER BY created_at DESC LIMIT $1
+  `, [limit]);
+  return res.rows;
 }
 
 function toParsedView(row) {
-  return { ...row, details: row.details ? JSON.parse(row.details) : null };
+  if (!row) return null;
+  let details = null;
+  try {
+    details = typeof row.details === 'string' ? JSON.parse(row.details) : (row.details || null);
+  } catch (e) {}
+  return { ...row, details };
 }
 
 module.exports = { logActivity, getActivityForClient, getAllActivity, toParsedView };
+

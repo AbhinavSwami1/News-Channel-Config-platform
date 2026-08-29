@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS clients (
   keyword_count INTEGER,
   descriptor_word_count INTEGER,
   status TEXT NOT NULL DEFAULT 'draft',   -- draft | active | archived
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Categories selected for a client (subset of fixed 6, enforced in app layer)
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS client_categories (
   id TEXT PRIMARY KEY,
   client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
   category_name TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE(client_id, category_name)
 );
 
@@ -32,9 +32,9 @@ CREATE TABLE IF NOT EXISTS samples (
   extraction_status TEXT NOT NULL DEFAULT 'pending', -- pending | success | partial | failed
   extracted_data TEXT,       -- JSON blob: title, description, duration, thumbnail_url, hashtags, tags, captions_available, transcript_snippet, etc.
   manual_overrides TEXT,     -- JSON blob: user-edited fields that override extracted_data
-  last_analyzed_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  last_analyzed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Uploaded brand/thumbnail assets
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS assets (
   original_name TEXT,
   mime_type TEXT,
   size_bytes INTEGER,
-  uploaded_at TEXT NOT NULL DEFAULT (datetime('now'))
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Reference metadata samples (e.g. News Bulletin reference set) used as analysis benchmark
@@ -56,14 +56,14 @@ CREATE TABLE IF NOT EXISTS metadata_reference_samples (
   category_name TEXT NOT NULL,
   label TEXT,                -- e.g. "News Bulletin Reference #1"
   reference_data TEXT,       -- JSON blob: title, description, hashtags, keywords, descriptor, notes
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Simple migration tracker for future schema changes
 CREATE TABLE IF NOT EXISTS _migrations (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
-  applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_categories_client ON client_categories(client_id);
@@ -74,5 +74,5 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

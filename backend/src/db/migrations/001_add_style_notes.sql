@@ -1,1 +1,1 @@
-ALTER TABLE clients ADD COLUMN metadata_style_notes TEXT;
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS metadata_style_notes TEXT;
