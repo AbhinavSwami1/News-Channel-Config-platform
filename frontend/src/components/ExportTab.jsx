@@ -12,13 +12,12 @@ export default function ExportTab({ client }) {
     try {
       const blob = await api.downloadExportZip(client.id);
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${client.name.replace(/[^a-z0-9]/gi, '_')}_export.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
+      // See note in handleDownloadReport above -- opening in a new tab is more
+      // reliable than a programmatic download link across browsers. Zips will
+      // typically download automatically from the new tab anyway since browsers
+      // don't render zip content inline.
+      window.open(url, '_blank');
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -32,13 +31,15 @@ export default function ExportTab({ client }) {
     try {
       const blob = await api.downloadExportReport(client.id);
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${client.name.replace(/[^a-z0-9]/gi, '_')}_report.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
+      // Open in a new tab instead of triggering a programmatic <a> click download.
+      // Some browsers (notably Brave, with certain Shields configurations) silently
+      // block auto-download links created via JS, with no visible error -- opening
+      // the blob URL directly in a tab is far more reliable across browsers, and
+      // the user can just use the browser's own "Save As" from there if they want
+      // a local copy.
+      window.open(url, '_blank');
+      // Revoke a bit later so the new tab has time to actually load the blob.
+      setTimeout(() => window.URL.revokeObjectURL(url), 60000);
     } catch (err) {
       setError(err.message);
     } finally {

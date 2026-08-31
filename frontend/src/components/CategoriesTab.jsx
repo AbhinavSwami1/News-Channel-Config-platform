@@ -25,6 +25,14 @@ export default function CategoriesTab({ client, availableCategories, status, onU
 
   useEffect(() => { loadAll(); }, [client.id]);
 
+  // Refreshes only one category's samples in place, without the full-page
+  // "Loading categories..." flash caused by loadAll(). Used after
+  // add/delete/reanalyze so the rest of the page stays put.
+  async function refreshSamples(categoryId) {
+    const s = await api.getSamples(categoryId);
+    setSamplesByCategory((prev) => ({ ...prev, [categoryId]: s.samples }));
+  }
+
   const attachedNames = categories.map((c) => c.category_name);
   const unattached = availableCategories.filter((c) => !attachedNames.includes(c));
 
@@ -48,7 +56,7 @@ export default function CategoriesTab({ client, availableCategories, status, onU
     try {
       await api.addSample(categoryId, url.trim());
       if (!urlOverride) setUrlInputs({ ...urlInputs, [categoryId]: '' });
-      await loadAll();
+      await refreshSamples(categoryId);
       onUpdated();
     } catch (err) {
       alert(err.message);
@@ -63,22 +71,31 @@ export default function CategoriesTab({ client, availableCategories, status, onU
     if (!cat) {
       const result = await api.addCategory(client.id, categoryName);
       cat = result.category;
-      await loadAll();
+      setCategories((prev) => [...prev, cat]);
     }
     await api.addSample(cat.id, url);
-    await loadAll();
+    await refreshSamples(cat.id);
     onUpdated();
   }
 
+  function findCategoryIdForSample(sampleId) {
+    for (const [catId, samples] of Object.entries(samplesByCategory)) {
+      if (samples.some((s) => s.id === sampleId)) return catId;
+    }
+    return null;
+  }
+
   async function handleReanalyze(sampleId) {
+    const categoryId = findCategoryIdForSample(sampleId);
     await api.reanalyzeSample(sampleId);
-    await loadAll();
+    if (categoryId) await refreshSamples(categoryId);
   }
 
   async function handleDeleteSample(sampleId) {
     if (!confirm('Remove this sample?')) return;
+    const categoryId = findCategoryIdForSample(sampleId);
     await api.deleteSample(sampleId);
-    await loadAll();
+    if (categoryId) await refreshSamples(categoryId);
     onUpdated();
   }
 

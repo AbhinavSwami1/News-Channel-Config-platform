@@ -32,7 +32,14 @@ function detectOrientation(raw, url) {
 
 function runYtDlp(url) {
   return new Promise((resolve, reject) => {
-    const args = ['--dump-json', '--no-warnings', '--skip-download', '--no-playlist', url];
+    const path = require('path');
+    const fs = require('fs');
+    const cookiesPath = path.join(__dirname, '..', '..', 'secrets', 'youtube_cookies.txt');
+    const args = ['--dump-json', '--no-warnings', '--skip-download', '--no-playlist'];
+    if (fs.existsSync(cookiesPath)) {
+      args.push('--cookies', cookiesPath);
+    }
+    args.push(url);
     execFile(config.ytDlpPath, args, { maxBuffer: 1024 * 1024 * 20, timeout: 30000 }, (err, stdout, stderr) => {
       if (err) return reject(new Error(`yt-dlp failed: ${stderr || err.message}`));
       try {
