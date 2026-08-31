@@ -34,9 +34,17 @@ function runYtDlp(url) {
   return new Promise((resolve, reject) => {
     const path = require('path');
     const fs = require('fs');
-    const cookiesPath = path.join(__dirname, '..', '..', 'secrets', 'youtube_cookies.txt');
+    // Local dev: secrets/youtube_cookies.txt in the repo (gitignored).
+    // Render production: Render's "Secret Files" feature mounts files at
+    // /etc/secrets/<filename> and doesn't support subfolders in the filename,
+    // so the deployed copy lives directly at /etc/secrets/youtube_cookies.txt.
+    const candidatePaths = [
+      path.join(__dirname, '..', '..', 'secrets', 'youtube_cookies.txt'),
+      '/etc/secrets/youtube_cookies.txt'
+    ];
+    const cookiesPath = candidatePaths.find((p) => fs.existsSync(p));
     const args = ['--dump-json', '--no-warnings', '--skip-download', '--no-playlist'];
-    if (fs.existsSync(cookiesPath)) {
+    if (cookiesPath) {
       args.push('--cookies', cookiesPath);
     }
     args.push(url);
